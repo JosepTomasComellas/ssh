@@ -375,7 +375,8 @@ public sealed class E2ETests(Fixture fx)
         for (var i = 0; i < 60 && !(await TerminalText(page)).Contains("line-100", StringComparison.Ordinal); i++)
             await page.Mouse.WheelAsync(0, -100);
         await WaitForTerminal(page, "line-100");
-        await page.Mouse.WheelAsync(0, 100000);
+        for (var i = 0; i < 60 && !(await TerminalText(page)).Contains("line-200", StringComparison.Ordinal); i++)
+            await page.Mouse.WheelAsync(0, 400);
         await WaitForTerminal(page, "line-200");
 
         // Flag activat: la roda recorre l'historial d'ordres (fletxa amunt) en lloc del text.
