@@ -418,6 +418,10 @@ public sealed class E2ETests(Fixture fx)
         var foot = (await page.Locator("footer.source-footer").BoundingBoxAsync())!;
         var appbar = (await page.Locator("header.appbar").BoundingBoxAsync())!;
         Assert.True(foot.Y - (term.Y + term.Height) <= 24, $"El terminal no arriba fins al peu ({foot.Y - (term.Y + term.Height)}px)");
+        // Ocupa l'ample i no s'encongeix en reajustar-se (bucle ResizeObserver ↔ fit si l'ample depèn del contingut).
+        await Task.Delay(1500);
+        var later = (await page.Locator("#terminal").BoundingBoxAsync())!;
+        Assert.True(later.Width >= 1200, $"El terminal no ocupa l'ample de la pàgina ({later.Width}px)");
         Assert.True(term.Y - (appbar.Y + appbar.Height) <= 24, $"Queda espai buit sobre el terminal ({term.Y - (appbar.Y + appbar.Height)}px)");
         Assert.False(await page.EvaluateAsync<bool>("() => document.documentElement.scrollHeight > window.innerHeight + 1"), "La pàgina del terminal no ha de fer scroll");
 
