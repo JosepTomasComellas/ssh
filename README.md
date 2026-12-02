@@ -74,8 +74,10 @@ python scripts/dev.py fixture-keys        # copia les claus de proves a .dev\fix
 3. A **Identitats**, crea una identitat (compte Linux `alice`) enganxant la clau de `.dev\fixture-keys\alice`.
 4. A **Usuaris**, crea un usuari i assigna-li la identitat. Entra amb ell (canvia la contrasenya temporal) i obre **Terminal → Menú → Nova sessió**.
 
-Al terminal, els controls (sessions, porta-retalls, fitxers i opcions) són al calaix **Menú** de la dreta, que es
-pot **fixar** al costat del terminal (es recorda al navegador). La roda del ratolí desplaça el text (amb barra
+Al terminal, que ocupa tota l'alçada, els controls (sessions, porta-retalls, fitxers i opcions) són al calaix que
+s'obre amb **Menú** (barra superior; el punt indica l'estat de la connexió) i que es pot **fixar** al costat del
+terminal (es recorda al navegador). Els errors apareixen com una **campana** al costat del nom, amb l'historial.
+`clear` (i Ctrl+L) també esborra el text desplaçat cap amunt. La roda del ratolí desplaça el text (amb barra
 vertical); l'opció «La roda recorre l'historial d'ordres» la fa enviar fletxa amunt/avall a la shell (Maj+roda
 continua desplaçant el text). Límit de tmux: d'una ràfaga de sortida més llarga que una pantalla només arriba al
 navegador l'última pantalla; la resta és a l'historial de tmux (`Ctrl+B [`).

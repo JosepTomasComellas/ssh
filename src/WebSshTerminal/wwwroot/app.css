@@ -117,13 +117,8 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: .88rem; }
 .terminal-page.menu-pinned { grid-template-columns: minmax(0, 1fr) 17rem; }
 .terminal-page.files-open.menu-pinned { grid-template-columns: minmax(0, 1fr) 20rem 17rem; }
 .terminal-files[hidden] { display: none; }
-/* Barra superior mínima: estat, identificador i el botó que obre el calaix de controls (a la dreta). */
-.terminal-topbar { display: flex; gap: .5rem; align-items: center; margin-bottom: .6rem; min-height: 2.2rem; }
-.terminal-menu-btn { margin-left: auto; padding: .4rem .8rem; font-size: .9rem; }
-.terminal-menu-btn[hidden] { display: none; }
-.terminal-status { font-size: .9rem; font-weight: 600; padding: .15rem .6rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
 .terminal-session-id { font-size: .8rem; opacity: .7; }
-#terminal { height: calc(100vh - 13.5rem); min-height: 18rem; background: #000; padding: .4rem; border-radius: var(--radius); box-shadow: var(--shadow); }
+#terminal { height: calc(100dvh - 8rem); min-height: 12rem; background: #000; padding: .4rem; border-radius: var(--radius); box-shadow: var(--shadow); }
 #terminal:focus-within { outline: 3px solid var(--focus); }
 /* Barra de desplaçament vertical d'xterm sempre visible (per defecte només apareix en passar-hi el ratolí). */
 #terminal .xterm-scrollable-element > .scrollbar.vertical { opacity: 1; pointer-events: auto; background: rgba(255, 255, 255, .06); }
@@ -167,6 +162,7 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: .88rem; }
 }
 .Drawer.is-pinned { display: block; min-width: 0; align-self: start; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); box-shadow: var(--shadow); overflow: hidden; }
 .Drawer.is-pinned #btn-drawer-close { display: none; }
+.drawer-status { margin: .5rem 0 0; font-size: .9rem; display: flex; flex-wrap: wrap; gap: .35rem; align-items: center; }
 .drawer-head { display: flex; align-items: center; gap: .5rem; }
 .drawer-title { font-size: 1rem; margin: 0 auto 0 0; }
 .drawer-head button { padding: .3rem .6rem; font-size: .85rem; min-inline-size: 2rem; }
@@ -185,11 +181,41 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: .88rem; }
 .files-list button { background: none; border: 0; padding: .1rem 0; text-decoration: underline; color: var(--brand); font-weight: 500; }
 @media (max-width: 860px) {
     .terminal-page, .terminal-page.files-open, .terminal-page.menu-pinned, .terminal-page.files-open.menu-pinned { grid-template-columns: minmax(0, 1fr); }
-    #terminal { height: 60vh; }
+    #terminal { height: calc(100dvh - 11rem); }
     .brand-name { display: none; }
     .who { display: none; }
     .hero { flex-direction: column; text-align: center; }
 }
+
+/* ── Terminal a alçada completa (escriptori): sense barra pròpia, el terminal omple fins al peu ── */
+@media (min-width: 861px) {
+    body:has(.terminal-page) { height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    body:has(.terminal-page) > main.page { flex: 1 1 auto; min-height: 0; display: flex; padding: .5rem .5rem calc(30px + .5rem); }
+    .terminal-page { flex: 1 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }
+    .terminal-main { display: flex; flex-direction: column; min-height: 0; }
+    #terminal { flex: 1 1 auto; height: auto; }
+    .terminal-files, .Drawer.is-pinned { max-height: 100%; overflow: auto; }
+}
+
+/* ── Controls del terminal a la barra superior: «Menú» amb punt d'estat i campana d'errors ── */
+.appbar-menu { padding: .4rem .8rem; font-size: .9rem; gap: .45rem; }
+.appbar-menu[hidden], .errors-btn[hidden] { display: none; }
+.conn-dot { width: .6rem; height: .6rem; border-radius: 50%; background: #9AA5B1; box-shadow: 0 0 0 2px rgba(255, 255, 255, .35); }
+.conn-dot[data-state="on"] { background: #3DDC84; }
+.conn-dot[data-state="busy"] { background: #F5C451; }
+.conn-dot[data-state="error"] { background: #FF6B6B; }
+.errors-btn { position: relative; padding: .35rem .5rem; min-inline-size: 2.4rem; color: #FFD166; border-color: #FFD166; }
+.errors-btn .mud-icon-root { width: 1.3rem; height: 1.3rem; }
+.errors-badge { position: absolute; top: -.45rem; right: -.45rem; min-inline-size: 1.15rem; padding: 0 .3rem; border-radius: 999px;
+    background: #D7263D; color: #fff; font-size: .7rem; font-weight: 700; line-height: 1.15rem; text-align: center; }
+/* Panell d'errors: popover sota la barra superior, a la dreta (sense dependre d'anchor positioning). */
+.errors-panel { position: fixed; inset: 72px 1rem auto auto; margin: 0; width: min(28rem, calc(100vw - 2rem)); max-height: 60dvh; overflow: auto;
+    padding: 1rem; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); box-shadow: var(--shadow); }
+.errors-head { display: flex; align-items: center; gap: .5rem; }
+.errors-head button { margin-left: auto; padding: .3rem .7rem; font-size: .85rem; }
+.errors-list { list-style: none; padding: 0; margin: .6rem 0 0; display: flex; flex-direction: column; gap: .5rem; font-size: .9rem; }
+.errors-list li { padding: .5rem .6rem; border-radius: var(--radius); background: var(--err-bg); border: 1px solid color-mix(in srgb, var(--err) 40%, transparent); }
+.errors-list time { display: block; font-size: .75rem; color: var(--muted); }
 
 /* ── MFA ─────────────────────────────────────────────────────────────────── */
 .mfa-qr { background: #fff; padding: 10px; border: 1px solid var(--border); border-radius: var(--radius); display: block; }

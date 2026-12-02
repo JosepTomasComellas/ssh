@@ -22,7 +22,22 @@
                 <a class="nav-link" href="/account/mfa"><MudIcon Icon="@Icons.Material.Filled.Security" />MFA</a>
             </nav>
             <div class="appuser">
+                @if (IsTerminal)
+                {
+                    @* Controls del terminal a la barra superior (deixen tot l'espai al terminal). terminal.js els gestiona. *@
+                    <button type="button" id="btn-menu" class="appbar-menu" aria-expanded="false" aria-controls="terminal-drawer">
+                        <span id="conn-dot" class="conn-dot" data-state="off" aria-hidden="true"></span>Menú
+                    </button>
+                }
                 <span class="chip">@(context.User.IsInRole("admin") ? "Administrador" : "Usuari")</span>
+                @if (IsTerminal)
+                {
+                    @* Campana d'errors: només visible quan n'hi ha; obre l'historial (popover). *@
+                    <button type="button" id="btn-errors" class="errors-btn" popovertarget="errors-panel" aria-label="Errors" hidden>
+                        <MudIcon Icon="@Icons.Material.Filled.NotificationsActive" aria-hidden="true" />
+                        <span id="errors-count" class="errors-badge" aria-hidden="true"></span>
+                    </button>
+                }
                 <span class="who">@context.User.Identity?.Name</span>
                 <form method="post" action="/account/logout" class="inline">
                     <AntiforgeryToken />
@@ -56,5 +71,6 @@
     [Inject] private NavigationManager Nav { get; set; } = default!;
     private string Revision => WebSshTerminal.Infrastructure.BuildInfo.Revision[..12];
     // El terminal ocupa tot l'ample disponible; la resta de pàgines, una columna centrada.
-    private string PageClass => new Uri(Nav.Uri).AbsolutePath.StartsWith("/terminal", StringComparison.Ordinal) ? "page--wide" : "";
+    private bool IsTerminal => new Uri(Nav.Uri).AbsolutePath.StartsWith("/terminal", StringComparison.Ordinal);
+    private string PageClass => IsTerminal ? "page--wide" : "";
 }

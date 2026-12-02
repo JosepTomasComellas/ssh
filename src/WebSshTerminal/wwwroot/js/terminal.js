@@ -39,12 +39,58 @@
   let manualClose = false;
   let retries = 0;
 
-  const setStatus = (text) => { statusEl.textContent = text; };
-  const showError = (text) => { errorEl.textContent = text; errorEl.hidden = !text; };
+  // Estat: regió viva oculta (lectors de pantalla), text visible al calaix i punt de color al botó «Menú».
+  const statusText = $('status-text');
+  const connDot = $('conn-dot');
+  const setStatus = (text) => { statusEl.textContent = text; statusText.textContent = text; };
+  // Avisos puntuals (copiat, modes...): només per a lectors de pantalla; no canvien l'estat visible.
+  const announce = (text) => { statusEl.textContent = text; };
+  const setDot = (state) => { connDot.dataset.state = state; }; // off | busy | on | error
   const setConnected = (on) => {
     btn.connect.disabled = on;
     btn.disconnect.disabled = !on;
+    setDot(on ? 'on' : 'off');
   };
+
+  // Errors: s'acumulen a la campana de la barra superior (historial) i s'anuncien per la regió role=alert.
+  // showError('') no esborra res: l'historial només el buida l'usuari amb «Esborra».
+  const errorsBtn = $('btn-errors');
+  const errorsCount = $('errors-count');
+  const errorsList = $('errors-list');
+  const errorsPanel = $('errors-panel');
+  const MAX_ERRORS = 20;
+  const renderErrorCount = () => {
+    const n = errorsList.children.length;
+    errorsBtn.hidden = n === 0;
+    errorsCount.textContent = n > 9 ? '9+' : String(n);
+    errorsBtn.setAttribute('aria-label', n === 1 ? 'Errors: 1 missatge' : 'Errors: ' + n + ' missatges');
+  };
+  const showError = (text) => {
+    if (!text) return;
+    const li = document.createElement('li');
+    const time = document.createElement('time');
+    const now = new Date();
+    time.dateTime = now.toISOString();
+    time.textContent = now.toLocaleTimeString('ca');
+    li.append(time, document.createTextNode(text));
+    errorsList.prepend(li);
+    while (errorsList.children.length > MAX_ERRORS) errorsList.lastElementChild.remove();
+    renderErrorCount();
+    // Es buida abans d'escriure perquè un missatge repetit també s'anunciï.
+    errorEl.textContent = '';
+    requestAnimationFrame(() => { errorEl.textContent = text; });
+  };
+  $('btn-errors-clear').addEventListener('click', () => {
+    errorsList.replaceChildren();
+    errorEl.textContent = '';
+    errorsPanel.hidePopover();
+    renderErrorCount();
+    term.focus(); // la campana desapareix: el focus torna al terminal
+  });
+  // El panell es col·loca just sota la barra superior (que pot ocupar dues files en pantalles estretes).
+  errorsPanel.addEventListener('beforetoggle', (ev) => {
+    if (ev.newState === 'open') errorsPanel.style.top = Math.round(document.querySelector('.appbar').getBoundingClientRect().bottom + 6) + 'px';
+  });
 
   async function api(method, url, body) {
     const res = await fetch(url, { method, headers, credentials: 'same-origin', body });
@@ -90,6 +136,7 @@
 
   async function diagnose(id) {
     setStatus('Connexió fallida');
+    setDot('error');
     try {
       const res = await api('POST', '/api/sessions/' + id + '/diagnose');
       const body = await res.json().catch(() => ({}));
@@ -106,6 +153,7 @@
     currentId = id;
     manualClose = false;
     setStatus('Connectant…');
+    setDot('busy');
     const proto = location.protocol === 'https:' ? 'wss' : 'ws';
     let opened = false;
     ws = new WebSocket(proto + '://' + location.host + '/ws/terminal/' + id);
@@ -130,9 +178,11 @@
       if (retries < 3) {
         retries += 1;
         setStatus('Connexió perduda. Reintentant (' + retries + '/3)…');
+        setDot('busy');
         setTimeout(() => connect(id), 1000 * retries);
       } else {
         setStatus('Connexió perduda');
+        setDot('error');
         showError('No s\'ha pogut reconnectar. Prem «Connecta» per tornar-ho a provar.');
       }
     };
@@ -157,7 +207,7 @@
   const setTabMode = (on) => {
     tabMovesFocus = on;
     tabBtn.setAttribute('aria-pressed', String(on));
-    setStatus(on ? 'Tab mou el focus fora del terminal' : 'Tab s\'envia a la shell');
+    announce(on ? 'Tab mou el focus fora del terminal' : 'Tab s\'envia a la shell');
   };
   tabBtn.addEventListener('click', () => setTabMode(!tabMovesFocus));
   term.attachCustomKeyEventHandler((ev) => {
@@ -192,12 +242,12 @@
   let wheelAccum = 0;
   const WHEEL_STEP = 100; // px per línia d'historial (≈ un clic de roda)
   const wheelBtn = $('btn-wheel');
-  const setWheelMode = (on, announce) => {
+  const setWheelMode = (on, say) => {
     wheelHistory = on;
     wheelAccum = 0;
     wheelBtn.setAttribute('aria-pressed', String(on));
     prefs.set('wheelHistory', on);
-    if (announce) setStatus(on ? 'La roda recorre l\'historial d\'ordres' : 'La roda desplaça el text');
+    if (say) announce(on ? 'La roda recorre l\'historial d\'ordres' : 'La roda desplaça el text');
   };
   setWheelMode(wheelHistory, false);
   wheelBtn.addEventListener('click', () => setWheelMode(!wheelHistory, true));
@@ -218,10 +268,26 @@
     }
   }, { capture: true, passive: false });
   term.onResize(sendResize);
+  // El terminal omple l'espai disponible: es reajusta quan canvia la mida del contenidor (finestra,
+  // panell de fitxers, calaix fixat...), no només en redimensionar la finestra.
   let resizeTimer = null;
-  window.addEventListener('resize', () => {
+  new ResizeObserver(() => {
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(() => fit.fit(), 100);
+    resizeTimer = setTimeout(() => fit.fit(), 50);
+  }).observe($('terminal'));
+
+  // «clear» dins tmux buida la pantalla i l'historial de tmux, però tmux no ho transmet al terminal exterior
+  // (no envia ESC[3J): xterm.js conservaria el scrollback. Si després d'escriure el panell ha quedat en
+  // blanc (tret de la primera fila, on torna a sortir l'indicador d'ordres, i de la línia d'estat de tmux)
+  // i hi ha scrollback, ha estat un clear: s'esborra també el scrollback local. Ctrl+L té el mateix efecte.
+  term.onWriteParsed(() => {
+    const b = term.buffer.active;
+    if (b.type !== 'normal' || b.baseY === 0) return;
+    for (let y = 1; y < term.rows - 1; y++) {
+      const line = b.getLine(b.baseY + y);
+      if (line && line.translateToString(true).trim() !== '') return;
+    }
+    term.write('\x1b[3J');
   });
 
   btn.newSession.addEventListener('click', newSession);
@@ -240,15 +306,15 @@
   // Porta-retalls: només per acció explícita de l'usuari (botó, drecera o clic dret); el contingut no es desa ni s'envia enlloc.
   async function copySelection(clearAfter) {
     const sel = term.getSelection();
-    if (!sel) { setStatus('No hi ha cap selecció'); return; }
+    if (!sel) { announce('No hi ha cap selecció'); return; }
     try {
       await navigator.clipboard.writeText(sel);
-      setStatus('Copiat');
+      announce('Copiat');
       if (clearAfter) term.clearSelection();
     } catch (_) { showError('El navegador no ha permès copiar al porta-retalls.'); }
   }
   async function pasteFromClipboard() {
-    try { term.paste(await navigator.clipboard.readText()); setStatus('Enganxat'); }
+    try { term.paste(await navigator.clipboard.readText()); announce('Enganxat'); }
     catch (_) { showError('El navegador no ha permès llegir el porta-retalls. Prova Ctrl+Maj+V.'); }
   }
   btn.copy.addEventListener('click', () => copySelection(false));

@@ -379,6 +379,14 @@ public sealed class E2ETests(Fixture fx)
             await page.Mouse.WheelAsync(0, 400);
         await WaitForTerminal(page, "line-200");
 
+        // «clear» també esborra el scrollback del navegador (tmux no ho transmet; ho detecta el client).
+        await Type(page, "clear");
+        for (var i = 0; i < 25 && (await TerminalText(page)).Contains("line-", StringComparison.Ordinal); i++) await Task.Delay(200);
+        await page.Mouse.MoveAsync(box.X + box.Width / 2, box.Y + box.Height / 2);
+        for (var i = 0; i < 10; i++) await page.Mouse.WheelAsync(0, -400);
+        await Task.Delay(300);
+        Assert.DoesNotContain("line-", await TerminalText(page), StringComparison.Ordinal);
+
         // Flag activat: la roda recorre l'historial d'ordres (fletxa amunt) en lloc del text.
         await Type(page, "echo hist-mark");
         await WaitForTerminal(page, "hist-mark");
@@ -395,6 +403,44 @@ public sealed class E2ETests(Fixture fx)
         await page.ClickAsync("#btn-wheel");
         await page.ClickAsync("#btn-pin");
         await Assertions.Expect(menu).ToBeVisibleAsync();
+        await ctx.CloseAsync();
+    }
+
+    [Fact]
+    public async Task Terminal_fills_the_page_and_errors_go_to_the_bell_in_the_top_bar()
+    {
+        var (ctx, page) = await LoginAsync("alice-web", fx.AlicePassword);
+        await page.GotoAsync("/terminal");
+
+        // Sense barra pròpia: el terminal arriba fins al peu i «Menú» és a la barra superior.
+        await Assertions.Expect(page.Locator("header.appbar #btn-menu")).ToBeVisibleAsync();
+        var term = (await page.Locator("#terminal").BoundingBoxAsync())!;
+        var foot = (await page.Locator("footer.source-footer").BoundingBoxAsync())!;
+        var appbar = (await page.Locator("header.appbar").BoundingBoxAsync())!;
+        Assert.True(foot.Y - (term.Y + term.Height) <= 24, $"El terminal no arriba fins al peu ({foot.Y - (term.Y + term.Height)}px)");
+        Assert.True(term.Y - (appbar.Y + appbar.Height) <= 24, $"Queda espai buit sobre el terminal ({term.Y - (appbar.Y + appbar.Height)}px)");
+        Assert.False(await page.EvaluateAsync<bool>("() => document.documentElement.scrollHeight > window.innerHeight + 1"), "La pàgina del terminal no ha de fer scroll");
+
+        // Sense errors no hi ha campana; un error la mostra al costat del nom, amb comptador i historial.
+        var bell = page.Locator("header.appbar #btn-errors");
+        await Assertions.Expect(bell).ToBeHiddenAsync();
+        await page.EvaluateAsync("() => { document.getElementById('session-select').value = ''; }");
+        await Control(page, "#btn-connect");
+        await Assertions.Expect(bell).ToBeVisibleAsync();
+        await Assertions.Expect(bell).ToHaveAttributeAsync("aria-label", "Errors: 1 missatge");
+        await Assertions.Expect(page.Locator("#errors-count")).ToHaveTextAsync("1");
+        await Assertions.Expect(page.Locator("#terminal-error")).ToHaveTextAsync("Tria o crea una sessió.");
+        var who = (await page.Locator("header.appbar .who").BoundingBoxAsync())!;
+        var bellBox = (await bell.BoundingBoxAsync())!;
+        Assert.True(who.X - (bellBox.X + bellBox.Width) <= 24, "La campana ha d'estar al costat del nom");
+
+        await bell.ClickAsync();
+        await Assertions.Expect(page.Locator("#errors-panel")).ToBeVisibleAsync();
+        await Assertions.Expect(page.Locator("#errors-list li")).ToContainTextAsync("Tria o crea una sessió.");
+        await page.ScreenshotAsync(new() { Path = Path.Combine(Fixture.ResultsDir, "terminal-errors.png") });
+        await page.ClickAsync("#btn-errors-clear");
+        await Assertions.Expect(page.Locator("#errors-panel")).ToBeHiddenAsync();
+        await Assertions.Expect(bell).ToBeHiddenAsync();
         await ctx.CloseAsync();
     }
 
