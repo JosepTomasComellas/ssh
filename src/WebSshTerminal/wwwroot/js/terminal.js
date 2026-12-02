@@ -22,6 +22,12 @@
     fontSize: 15,
     convertEol: false,
     allowProposedApi: false,
+    // Barra de desplaçament vertical amb contrast suficient sobre el fons negre.
+    theme: {
+      scrollbarSliderBackground: 'rgba(255, 255, 255, 0.30)',
+      scrollbarSliderHoverBackground: 'rgba(255, 255, 255, 0.45)',
+      scrollbarSliderActiveBackground: 'rgba(255, 255, 255, 0.60)',
+    },
   });
   const fit = new window.FitAddon.FitAddon();
   term.loadAddon(fit);
@@ -168,8 +174,46 @@
     return true;
   });
 
-  term.onData((data) => {
+  const sendInput = (data) => {
     if (ws && ws.readyState === WebSocket.OPEN) ws.send(enc.encode(data));
+  };
+  term.onData(sendInput);
+
+  // Preferències d'interfície (no sensibles) desades al navegador.
+  const prefs = {
+    get: (k) => { try { return localStorage.getItem('webssh.' + k) === '1'; } catch (_) { return false; } },
+    set: (k, on) => { try { localStorage.setItem('webssh.' + k, on ? '1' : '0'); } catch (_) { /* sense emmagatzematge */ } },
+  };
+
+  // Roda del ratolí. Per defecte desplaça el text (scrollback d'xterm). Amb el flag activat envia fletxa
+  // amunt/avall a la shell per recórrer l'historial d'ordres; Maj+roda continua desplaçant el text.
+  // Si una aplicació usa la pantalla alternativa, xterm ja converteix la roda en fletxes per si mateix.
+  let wheelHistory = prefs.get('wheelHistory');
+  let wheelAccum = 0;
+  const WHEEL_STEP = 100; // px per línia d'historial (≈ un clic de roda)
+  const wheelBtn = $('btn-wheel');
+  const setWheelMode = (on, announce) => {
+    wheelHistory = on;
+    wheelAccum = 0;
+    wheelBtn.setAttribute('aria-pressed', String(on));
+    prefs.set('wheelHistory', on);
+    if (announce) setStatus(on ? 'La roda recorre l\'historial d\'ordres' : 'La roda desplaça el text');
+  };
+  setWheelMode(wheelHistory, false);
+  wheelBtn.addEventListener('click', () => setWheelMode(!wheelHistory, true));
+  term.attachCustomWheelEventHandler((ev) => {
+    if (!wheelHistory || ev.shiftKey || ev.deltaY === 0) return true;
+    if (term.buffer.active.type !== 'normal') return true;
+    ev.preventDefault();
+    const px = ev.deltaMode === 1 ? ev.deltaY * 33 : ev.deltaMode === 2 ? ev.deltaY * 33 * term.rows : ev.deltaY;
+    wheelAccum += px;
+    const steps = Math.trunc(wheelAccum / WHEEL_STEP);
+    if (steps !== 0) {
+      wheelAccum -= steps * WHEEL_STEP;
+      const prefix = term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[';
+      sendInput((prefix + (steps < 0 ? 'A' : 'B')).repeat(Math.min(Math.abs(steps), 10)));
+    }
+    return false;
   });
   term.onResize(sendResize);
   let resizeTimer = null;
@@ -295,6 +339,108 @@
     if (open && !filesLoaded) { filesLoaded = true; listFiles(); }
     setTimeout(() => fit.fit(), 50); // el terminal canvia d'ample
   });
+
+  // ---- Calaix de controls (dreta) ----
+  // Sense fixar: popover manual amb role=dialog que es comporta com a modal (la resta queda inert).
+  // Fixat: columna normal de la graella, sense popover ni role, i el botó «Menú» s'amaga.
+  const drawer = $('terminal-drawer');
+  const scroller = drawer.querySelector('.Drawer-scroller');
+  const sheet = drawer.querySelector('.Drawer-sheet');
+  const menuBtn = $('btn-menu');
+  const pinBtn = $('btn-pin');
+  const drawerCloseBtn = $('btn-drawer-close');
+  let drawerOpen = false;
+  let pinned = false;
+  let focusAfterClose = null;
+
+  // Fa inert tot el que queda fora del calaix (germans de cada avantpassat fins a <body>).
+  const outsideDrawer = () => {
+    const out = [];
+    for (let el = drawer; el.parentElement && el !== document.body; el = el.parentElement) {
+      for (const sib of el.parentElement.children) if (sib !== el && sib.tagName !== 'SCRIPT') out.push(sib);
+    }
+    return out;
+  };
+  const setOutsideInert = (on) => { for (const el of outsideDrawer()) el.inert = on; };
+
+  function openDrawer() {
+    if (pinned || drawerOpen) return;
+    drawerOpen = true;
+    focusAfterClose = menuBtn;
+    drawer.showPopover();
+    setOutsideInert(true);
+    drawer.setAttribute('aria-modal', 'true');
+    menuBtn.setAttribute('aria-expanded', 'true');
+    drawerCloseBtn.focus({ preventScroll: true });
+    // Llisca fins al full; scroll-behavior (CSS) decideix si és suau segons prefers-reduced-motion.
+    scroller.scrollTo({ left: scroller.scrollWidth, behavior: 'auto' });
+  }
+
+  function closeDrawer(focusTarget) {
+    if (!drawerOpen) return;
+    if (focusTarget) focusAfterClose = focusTarget;
+    if (scroller.scrollLeft <= 0) { onDrawerClosed(); return; }
+    // No s'amaga aquí: l'observador ho fa quan el full ha sortit de la pantalla (així es veu l'animació).
+    scroller.scrollTo({ left: 0, behavior: 'auto' });
+  }
+
+  function onDrawerClosed() {
+    if (!drawerOpen) return; // l'observador també informa de «tancat» en carregar la pàgina
+    drawerOpen = false;
+    drawer.hidePopover();
+    setOutsideInert(false);
+    drawer.removeAttribute('aria-modal');
+    menuBtn.setAttribute('aria-expanded', 'false');
+    const target = focusAfterClose || menuBtn;
+    focusAfterClose = null;
+    if (target === 'terminal') term.focus(); else target.focus();
+  }
+
+  // Font de veritat de l'estat: si el full ha sortit del tot (lliscant, Esc, clic fora...), es tanca.
+  const visibleThreshold = 1 / window.innerWidth;
+  new IntersectionObserver((entries) => {
+    const entry = entries.at(-1);
+    if (!pinned && entry.intersectionRatio < visibleThreshold) onDrawerClosed();
+  }, { root: drawer, threshold: [visibleThreshold, 1] }).observe(sheet);
+
+  function setPinned(on) {
+    if (on && drawerOpen) { // es tanca a l'instant: el calaix passa a ser columna
+      drawerOpen = false;
+      drawer.hidePopover();
+      setOutsideInert(false);
+      drawer.removeAttribute('aria-modal');
+    }
+    pinned = on;
+    if (on) { drawer.removeAttribute('popover'); drawer.removeAttribute('role'); }
+    else { drawer.setAttribute('popover', 'manual'); drawer.setAttribute('role', 'dialog'); }
+    drawer.classList.toggle('is-pinned', on);
+    page.classList.toggle('menu-pinned', on);
+    pinBtn.setAttribute('aria-pressed', String(on));
+    menuBtn.hidden = on;
+    menuBtn.setAttribute('aria-expanded', 'false');
+    prefs.set('drawerPinned', on);
+    setTimeout(() => fit.fit(), 50); // el terminal canvia d'ample
+  }
+
+  menuBtn.addEventListener('click', openDrawer);
+  drawerCloseBtn.addEventListener('click', () => closeDrawer(menuBtn));
+  pinBtn.addEventListener('click', () => {
+    setPinned(!pinned);
+    (pinned ? pinBtn : menuBtn).focus();
+  });
+  // Clic a la zona enfosquida (fora del full): tanca.
+  drawer.addEventListener('click', (ev) => { if (!pinned && !sheet.contains(ev.target)) closeDrawer(menuBtn); });
+  // Accions que actuen sobre el terminal: sense fixar, tanquen el calaix i tornen el focus al terminal.
+  // (Els gestors propis dels botons s'executen abans, en la fase de destinació.)
+  sheet.addEventListener('click', (ev) => {
+    if (!pinned && ev.target.closest('[data-closes]')) closeDrawer('terminal');
+  });
+  // Els popovers manuals no tanquen amb Esc: es gestiona aquí (el focus és dins el calaix).
+  document.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Escape' && drawerOpen) { ev.preventDefault(); closeDrawer(menuBtn); }
+  });
+
+  setPinned(prefs.get('drawerPinned'));
 
   refreshSessions();
 })();

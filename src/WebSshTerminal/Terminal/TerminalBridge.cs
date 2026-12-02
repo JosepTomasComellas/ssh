@@ -2,6 +2,7 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using System.Threading.Channels;
 using Renci.SshNet;
+using WebSshTerminal.Ssh;
 
 namespace WebSshTerminal.Terminal;
 
@@ -35,7 +36,7 @@ public static class TerminalBridge
         shell.ErrorOccurred += (_, _) => remoteExit.TrySetResult();
 
         // tmuxName ve de TmuxNames.Generate() i s'ha validat: ^ws-[0-9a-f]{16}$
-        shell.Write($"exec tmux new-session -A -s {tmuxName}\n");
+        shell.Write(TmuxCommand(tmuxName));
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var send = SendLoopAsync(ws, queue, n => Interlocked.Add(ref queued, -n), cts.Token);
@@ -59,6 +60,20 @@ public static class TerminalBridge
             catch (WebSocketException) { /* el client ja no hi és */ }
         }
         return end;
+    }
+
+    /// <summary>
+    /// Ordre que s'escriu a la shell remota per entrar a tmux. Per al terminal exterior desactiva smcup/rmcup
+    /// (pantalla alternativa) i indn (desplaçament amb CSI n S, que xterm.js no desa al scrollback): així el
+    /// text que surt per dalt arriba al scrollback d'xterm.js com a salts de línia, amb barra i roda.
+    /// Límit de tmux: d'una ràfaga de sortida més llarga que una pantalla només n'emet l'última pantalla; la
+    /// resta queda a l'historial de tmux (mode còpia). S'usa un índex fix de l'array terminal-overrides perquè
+    /// sigui idempotent (no s'acumula a cada connexió) i no trepitgi la configuració de l'usuari.
+    /// </summary>
+    internal static string TmuxCommand(string tmuxName)
+    {
+        if (!TmuxNames.IsValid(tmuxName)) throw new ArgumentException("Nom de sessió tmux no vàlid.", nameof(tmuxName));
+        return $"exec tmux set-option -s 'terminal-overrides[90]' '*:smcup@:rmcup@:indn@' \\; new-session -A -s {tmuxName}\n";
     }
 
     private static async Task SendLoopAsync(WebSocket ws, Channel<byte[]> queue, Action<int> release, CancellationToken ct)

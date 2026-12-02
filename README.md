@@ -72,7 +72,13 @@ python scripts/dev.py fixture-keys        # copia les claus de proves a .dev\fix
 1. Obre **https://localhost:8443** (`https`, no `http`) i accepta l'avís del certificat autosignat.
 2. Usuari `admin`; la contrasenya és a `.dev\secrets\bootstrap_password` (`Get-Content .dev\secrets\bootstrap_password`). Te'n demanarà una de nova.
 3. A **Identitats**, crea una identitat (compte Linux `alice`) enganxant la clau de `.dev\fixture-keys\alice`.
-4. A **Usuaris**, crea un usuari i assigna-li la identitat. Entra amb ell (canvia la contrasenya temporal) i obre **Terminal → Nova sessió**.
+4. A **Usuaris**, crea un usuari i assigna-li la identitat. Entra amb ell (canvia la contrasenya temporal) i obre **Terminal → Menú → Nova sessió**.
+
+Al terminal, els controls (sessions, porta-retalls, fitxers i opcions) són al calaix **Menú** de la dreta, que es
+pot **fixar** al costat del terminal (es recorda al navegador). La roda del ratolí desplaça el text (amb barra
+vertical); l'opció «La roda recorre l'historial d'ordres» la fa enviar fletxa amunt/avall a la shell (Maj+roda
+continua desplaçant el text). Límit de tmux: d'una ràfaga de sortida més llarga que una pantalla només arriba al
+navegador l'última pantalla; la resta és a l'historial de tmux (`Ctrl+B [`).
 
 ```powershell
 python scripts/dev.py test [--proxy traefik]   # proves e2e al navegador (Playwright)
