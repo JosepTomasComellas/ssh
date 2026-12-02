@@ -8,17 +8,20 @@
 
 <div class="terminal-page">
     <section class="terminal-main" aria-label="Terminal">
-        <div class="terminal-topbar">
-            <span id="status" role="status" aria-live="polite" class="terminal-status">Sense connexió</span>
-            <code id="session-id" class="terminal-session-id" title="Identificador de la sessió"></code>
-            @* Obre el calaix de controls. Quan el calaix està fixat, el botó s'amaga (els controls ja són visibles). *@
-            <button type="button" id="btn-menu" class="terminal-menu-btn" aria-expanded="false" aria-controls="terminal-drawer">
-                <span aria-hidden="true">☰</span> Menú
-            </button>
-        </div>
+        @* Sense barra pròpia: l'estat i els errors s'anuncien per regions vives ocultes; visualment, l'estat
+           es veu al calaix i al punt del botó «Menú», i els errors a la campana de la barra superior. *@
+        <span id="status" role="status" aria-live="polite" class="visually-hidden">Sense connexió</span>
+        <div id="terminal-error" role="alert" class="visually-hidden"></div>
         <div id="terminal" role="application" aria-label="Terminal SSH. Tab s'envia a la shell; activa «Tab mou el focus» (Ctrl+Maj+M) per sortir amb el teclat."></div>
-        <div id="terminal-error" role="alert" class="form-error" hidden></div>
     </section>
+
+    <div id="errors-panel" class="errors-panel" popover aria-labelledby="errors-title">
+        <div class="errors-head">
+            <h2 id="errors-title" class="drawer-title">Errors</h2>
+            <button type="button" id="btn-errors-clear">Esborra</button>
+        </div>
+        <ul id="errors-list" class="errors-list"></ul>
+    </div>
 
     <aside class="terminal-files" id="files-panel" aria-label="Fitxers" hidden>
         <h2 class="mud-typography mud-typography-h6">Fitxers</h2>
@@ -49,6 +52,9 @@
                     <button type="button" id="btn-pin" aria-pressed="false" title="Mantén el menú sempre visible al costat del terminal">Fixa</button>
                     <button type="button" id="btn-drawer-close" aria-label="Tanca el menú">✕</button>
                 </div>
+
+                <p class="drawer-status">Estat: <strong id="status-text">Sense connexió</strong>
+                    <code id="session-id" class="terminal-session-id" title="Identificador de la sessió"></code></p>
 
                 <h3 class="drawer-group">Sessió</h3>
                 <div class="drawer-actions">
