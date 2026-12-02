@@ -226,7 +226,9 @@ public sealed class E2ETests(Fixture fx)
         var credit = page.Locator("a.tuteapps-credit");
         await Assertions.Expect(credit).ToBeVisibleAsync();
         await Assertions.Expect(credit.Locator("img")).ToHaveAttributeAsync("alt", "TuteApps");
-        await Assertions.Expect(credit).ToHaveAttributeAsync("title", "Fet per TuteApps");
+        await Assertions.Expect(credit).ToHaveAttributeAsync("aria-label", "Fet per TuteApps");
+        // Un sol tooltip (el CSS): sense title, el navegador no n'afegeix un altre de natiu.
+        Assert.Null(await credit.GetAttributeAsync("title"));
         Assert.Equal("\"Fet per TuteApps\"", await credit.EvaluateAsync<string>("e => getComputedStyle(e, '::after').content"));
 
         // Posició: a baix a la dreta del viewport i sense tapar el terminal.
