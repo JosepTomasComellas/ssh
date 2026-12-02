@@ -386,6 +386,7 @@ public sealed class E2ETests(Fixture fx)
         await Assertions.Expect(page.Locator("#btn-wheel")).ToHaveAttributeAsync("aria-pressed", "true");
         await page.Mouse.MoveAsync(box.X + box.Width / 2, box.Y + box.Height / 2);
         await page.Mouse.WheelAsync(0, -100);
+        await page.Locator("#terminal textarea").FocusAsync(); // el focus era al botó: Enter el tornaria a commutar
         await page.Keyboard.PressAsync("Enter");
         for (var i = 0; i < 50 && Regex.Count(await TerminalText(page), "hist-mark") < 4; i++) await Task.Delay(200);
         Assert.True(Regex.Count(await TerminalText(page), "hist-mark") >= 4, "La roda no ha recuperat l'ordre anterior");
