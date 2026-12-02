@@ -201,10 +201,13 @@
   };
   setWheelMode(wheelHistory, false);
   wheelBtn.addEventListener('click', () => setWheelMode(!wheelHistory, true));
-  term.attachCustomWheelEventHandler((ev) => {
-    if (!wheelHistory || ev.shiftKey || ev.deltaY === 0) return true;
-    if (term.buffer.active.type !== 'normal') return true;
+  // En fase de captura al contenidor: s'executa abans que l'element de desplaçament d'xterm, que si no
+  // consumiria la roda (i aturaria la propagació) sempre que hi ha scrollback.
+  $('terminal').addEventListener('wheel', (ev) => {
+    if (!wheelHistory || ev.shiftKey || ev.deltaY === 0) return;
+    if (term.buffer.active.type !== 'normal') return;
     ev.preventDefault();
+    ev.stopPropagation();
     const px = ev.deltaMode === 1 ? ev.deltaY * 33 : ev.deltaMode === 2 ? ev.deltaY * 33 * term.rows : ev.deltaY;
     wheelAccum += px;
     const steps = Math.trunc(wheelAccum / WHEEL_STEP);
@@ -213,8 +216,7 @@
       const prefix = term.modes.applicationCursorKeysMode ? '\x1bO' : '\x1b[';
       sendInput((prefix + (steps < 0 ? 'A' : 'B')).repeat(Math.min(Math.abs(steps), 10)));
     }
-    return false;
-  });
+  }, { capture: true, passive: false });
   term.onResize(sendResize);
   let resizeTimer = null;
   window.addEventListener('resize', () => {
