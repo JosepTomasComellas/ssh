@@ -114,13 +114,67 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: .88rem; }
 /* ── Terminal ────────────────────────────────────────────────────────────── */
 .terminal-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 .terminal-page.files-open { grid-template-columns: minmax(0, 1fr) 20rem; }
+.terminal-page.menu-pinned { grid-template-columns: minmax(0, 1fr) 17rem; }
+.terminal-page.files-open.menu-pinned { grid-template-columns: minmax(0, 1fr) 20rem 17rem; }
 .terminal-files[hidden] { display: none; }
-.terminal-toolbar { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin-bottom: .6rem; }
-.terminal-toolbar button, .terminal-toolbar select { padding: .4rem .7rem; font-size: .9rem; }
-.terminal-status { margin-left: .5rem; font-size: .9rem; font-weight: 600; padding: .15rem .6rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
+/* Barra superior mínima: estat, identificador i el botó que obre el calaix de controls (a la dreta). */
+.terminal-topbar { display: flex; gap: .5rem; align-items: center; margin-bottom: .6rem; min-height: 2.2rem; }
+.terminal-menu-btn { margin-left: auto; padding: .4rem .8rem; font-size: .9rem; }
+.terminal-menu-btn[hidden] { display: none; }
+.terminal-status { font-size: .9rem; font-weight: 600; padding: .15rem .6rem; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); }
 .terminal-session-id { font-size: .8rem; opacity: .7; }
 #terminal { height: calc(100vh - 13.5rem); min-height: 18rem; background: #000; padding: .4rem; border-radius: var(--radius); box-shadow: var(--shadow); }
 #terminal:focus-within { outline: 3px solid var(--focus); }
+/* Barra de desplaçament vertical d'xterm sempre visible (per defecte només apareix en passar-hi el ratolí). */
+#terminal .xterm-scrollable-element > .scrollbar.vertical { opacity: 1; pointer-events: auto; background: rgba(255, 255, 255, .06); }
+
+/* ── Calaix de controls (dreta) ───────────────────────────────────────────
+   Sense fixar és un popover manual a la capa superior: un contenidor amb scroll-snap horitzontal
+   (separador buit = tancat, full = obert), de manera que lliscar el tanca de forma nativa.
+   Fixat és una columna més de la graella. */
+.Drawer:not(.is-pinned) {
+    /* min() limita l'ample en pantalles grans i deixa veure part del terminal en mòbil. */
+    --drawer-width: min(18rem, 85dvw, 100dvw - 24px);
+    --drawer-backdrop: 0;
+    inset: 0; width: auto; height: auto; max-width: none; max-height: none;
+    margin: 0; padding: 0; background: transparent; border: 0; overflow: visible; color: var(--text);
+}
+.Drawer::backdrop { background: #000; opacity: calc(var(--drawer-backdrop) / 2); }
+.Drawer:not(.is-pinned) .Drawer-scroller {
+    position: relative; display: grid;
+    /* Separador a l'esquerra (posició inicial = tancat) i full a la dreta. */
+    grid-template-columns: 100% var(--drawer-width);
+    overflow-x: scroll; overscroll-behavior: none; scrollbar-width: none;
+    /* mandatory: el calaix sempre acaba del tot obert o del tot tancat. */
+    scroll-snap-type: x mandatory;
+}
+@media (prefers-reduced-motion: no-preference) {
+    .Drawer:not(.is-pinned) .Drawer-scroller { scroll-behavior: smooth; }
+}
+.Drawer:not(.is-pinned) .Drawer-scroller::before { content: ''; scroll-snap-align: start; }
+.Drawer-sheet { display: flex; flex-direction: column; gap: .35rem; padding: 1rem; background: var(--surface); }
+.Drawer:not(.is-pinned) .Drawer-sheet {
+    /* svh: l'alçada no salta quan la barra d'adreces del mòbil canvia de mida. */
+    height: 100svh; box-sizing: border-box; overflow-y: auto; scroll-snap-align: end;
+    border-left: 3px solid var(--brand); box-shadow: -4px 0 16px rgba(0, 0, 0, .25);
+}
+@supports (animation-timeline: scroll()) {
+    .Drawer:not(.is-pinned) { timeline-scope: --drawer-fade; animation: fade-drawer-backdrop linear both; animation-timeline: --drawer-fade; }
+    .Drawer:not(.is-pinned) .Drawer-scroller { scroll-timeline: --drawer-fade x; }
+    @property --drawer-backdrop { syntax: '<number>'; inherits: true; initial-value: 0; }
+    /* Desplaçament 0 = tancat (sense enfosquir); 100% = obert. */
+    @keyframes fade-drawer-backdrop { 0% { --drawer-backdrop: 0 } 100% { --drawer-backdrop: 1 } }
+}
+.Drawer.is-pinned { display: block; min-width: 0; align-self: start; border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); box-shadow: var(--shadow); overflow: hidden; }
+.Drawer.is-pinned #btn-drawer-close { display: none; }
+.drawer-head { display: flex; align-items: center; gap: .5rem; }
+.drawer-title { font-size: 1rem; margin: 0 auto 0 0; }
+.drawer-head button { padding: .3rem .6rem; font-size: .85rem; min-inline-size: 2rem; }
+.drawer-group { font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: .9rem 0 .2rem; }
+.drawer-actions { display: flex; flex-direction: column; gap: .4rem; }
+.drawer-actions button, .drawer-actions select { width: 100%; padding: .45rem .7rem; font-size: .9rem; justify-content: flex-start; }
+.drawer-actions label { font-size: .85rem; margin-top: .2rem; }
+.drawer-actions .hint { margin: -.1rem 0 .3rem; font-size: .8rem; }
 .terminal-files { min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: calc(var(--radius) + 4px); padding: 1rem; box-shadow: var(--shadow); align-self: start; }
 .terminal-files label { display: block; margin-top: .75rem; }
 .files-path-row { display: flex; gap: .5rem; }
@@ -130,7 +184,7 @@ textarea { font-family: ui-monospace, Consolas, monospace; font-size: .88rem; }
 .files-list { list-style: none; padding: 0; margin: .5rem 0; max-height: 14rem; overflow: auto; font-size: .9rem; }
 .files-list button { background: none; border: 0; padding: .1rem 0; text-decoration: underline; color: var(--brand); font-weight: 500; }
 @media (max-width: 860px) {
-    .terminal-page, .terminal-page.files-open { grid-template-columns: minmax(0, 1fr); }
+    .terminal-page, .terminal-page.files-open, .terminal-page.menu-pinned, .terminal-page.files-open.menu-pinned { grid-template-columns: minmax(0, 1fr); }
     #terminal { height: 60vh; }
     .brand-name { display: none; }
     .who { display: none; }

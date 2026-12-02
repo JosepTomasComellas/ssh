@@ -38,6 +38,37 @@ public sealed class TerminalTests(SshFixture fx)
     }
 
     [Fact]
+    public async Task Tmux_does_not_switch_to_the_alternate_screen_so_the_browser_keeps_scrollback()
+    {
+        using var h = new TerminalHarness(fx);
+        var alice = await h.AddUserAsync("alice-web", "alice", fx.AlicePrivateKey);
+        var session = await h.CreateSessionAsync(alice);
+
+        using var ws = await h.ConnectAsync(alice, session);
+        var attach = await ws.ReadUntilAsync(Ready);
+        // Amb smcup actiu, xterm.js passaria a la pantalla alternativa i no hi hauria scrollback ni barra.
+        Assert.DoesNotContain("\u001b[?1049h", attach, StringComparison.Ordinal);
+
+        await ws.SendInputAsync("tmux show-options -s terminal-overrides | grep -c 'smcup@:rmcup@:indn@' | sed 's/^/ovr-/'\r");
+        await ws.ReadUntilAsync("ovr-1");
+    }
+
+    [Theory]
+    [InlineData("ws-0123456789abcdef", true)]
+    [InlineData("ws-0123; rm -rf ~", false)]
+    [InlineData("", false)]
+    public void Tmux_command_only_accepts_validated_names(string name, bool ok)
+    {
+        if (ok)
+        {
+            var cmd = TerminalBridge.TmuxCommand(name);
+            Assert.StartsWith("exec tmux set-option -s 'terminal-overrides[90]' '*:smcup@:rmcup@:indn@' \\; new-session -A -s ", cmd, StringComparison.Ordinal);
+            Assert.EndsWith(name + "\n", cmd, StringComparison.Ordinal);
+        }
+        else Assert.Throws<ArgumentException>(() => TerminalBridge.TmuxCommand(name));
+    }
+
+    [Fact]
     public async Task Tmux_session_survives_disconnect_and_can_be_reattached()
     {
         using var h = new TerminalHarness(fx);

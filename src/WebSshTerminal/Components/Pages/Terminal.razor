@@ -8,19 +8,13 @@
 
 <div class="terminal-page">
     <section class="terminal-main" aria-label="Terminal">
-        <div class="terminal-toolbar" role="toolbar" aria-label="Accions del terminal">
-            <button type="button" id="btn-new" class="btn btn-primary">Nova sessió</button>
-            <label for="session-select" class="visually-hidden">Sessió</label>
-            <select id="session-select"></select>
-            <button type="button" id="btn-connect" class="btn">Connecta</button>
-            <button type="button" id="btn-disconnect" disabled>Desconnecta</button>
-            <button type="button" id="btn-close" title="Tanca la sessió tmux al servidor remot">Tanca la sessió</button>
-            <button type="button" id="btn-copy" title="Copia la selecció (també: clic dret amb selecció, o Ctrl+Maj+C)">Copia</button>
-            <button type="button" id="btn-paste" title="Enganxa (també: clic dret sense selecció, o Ctrl+Maj+V). Maj+clic dret: menú del navegador">Enganxa</button>
-            <button type="button" id="btn-files" aria-expanded="false" aria-controls="files-panel" title="Mostra o amaga el panell de fitxers">Fitxers</button>
-            <button type="button" id="btn-tabfocus" aria-pressed="false" title="Quan està activat, Tab i Maj+Tab surten del terminal en lloc d'enviar-se a la shell (drecera: Ctrl+Maj+M)">Tab mou el focus</button>
+        <div class="terminal-topbar">
             <span id="status" role="status" aria-live="polite" class="terminal-status">Sense connexió</span>
             <code id="session-id" class="terminal-session-id" title="Identificador de la sessió"></code>
+            @* Obre el calaix de controls. Quan el calaix està fixat, el botó s'amaga (els controls ja són visibles). *@
+            <button type="button" id="btn-menu" class="terminal-menu-btn" aria-expanded="false" aria-controls="terminal-drawer">
+                <span aria-hidden="true">☰</span> Menú
+            </button>
         </div>
         <div id="terminal" role="application" aria-label="Terminal SSH. Tab s'envia a la shell; activa «Tab mou el focus» (Ctrl+Maj+M) per sortir amb el teclat."></div>
         <div id="terminal-error" role="alert" class="form-error" hidden></div>
@@ -44,5 +38,43 @@
         </div>
         <div id="files-status" role="status" aria-live="polite"></div>
     </aside>
-</div>
 
+    @* Calaix de controls a la dreta. Sense fixar: popover manual amb role=dialog (modal, es tanca amb Esc,
+       clic fora o lliscant). Fixat: barra lateral normal de la graella (sense popover ni role). *@
+    <div id="terminal-drawer" class="Drawer" popover="manual" role="dialog" aria-labelledby="drawer-title">
+        <div class="Drawer-scroller">
+            <div class="Drawer-sheet">
+                <div class="drawer-head">
+                    <h2 id="drawer-title" class="drawer-title">Controls del terminal</h2>
+                    <button type="button" id="btn-pin" aria-pressed="false" title="Mantén el menú sempre visible al costat del terminal">Fixa</button>
+                    <button type="button" id="btn-drawer-close" aria-label="Tanca el menú">✕</button>
+                </div>
+
+                <h3 class="drawer-group">Sessió</h3>
+                <div class="drawer-actions">
+                    <button type="button" id="btn-new" class="btn btn-primary" data-closes>Nova sessió</button>
+                    <label for="session-select">Sessió</label>
+                    <select id="session-select"></select>
+                    <button type="button" id="btn-connect" class="btn" data-closes>Connecta</button>
+                    <button type="button" id="btn-disconnect" disabled data-closes>Desconnecta</button>
+                    <button type="button" id="btn-close" title="Tanca la sessió tmux al servidor remot" data-closes>Tanca la sessió</button>
+                </div>
+
+                <h3 class="drawer-group">Porta-retalls</h3>
+                <div class="drawer-actions">
+                    <button type="button" id="btn-copy" title="Copia la selecció (també: clic dret amb selecció, o Ctrl+Maj+C)" data-closes>Copia</button>
+                    <button type="button" id="btn-paste" title="Enganxa (també: clic dret sense selecció, o Ctrl+Maj+V). Maj+clic dret: menú del navegador" data-closes>Enganxa</button>
+                </div>
+
+                <h3 class="drawer-group">Opcions</h3>
+                <div class="drawer-actions">
+                    <button type="button" id="btn-files" aria-expanded="false" aria-controls="files-panel" title="Mostra o amaga el panell de fitxers" data-closes>Fitxers</button>
+                    <button type="button" id="btn-tabfocus" aria-pressed="false" aria-describedby="tabfocus-hint">Tab mou el focus</button>
+                    <p id="tabfocus-hint" class="hint">Tab i Maj+Tab surten del terminal en lloc d'enviar-se a la shell (Ctrl+Maj+M).</p>
+                    <button type="button" id="btn-wheel" aria-pressed="false" aria-describedby="wheel-hint">La roda recorre l'historial d'ordres</button>
+                    <p id="wheel-hint" class="hint">Desactivat: la roda del ratolí desplaça el text del terminal. Activat: envia fletxa amunt/avall a la shell.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

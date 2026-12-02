@@ -41,10 +41,23 @@ public sealed class E2ETests(Fixture fx)
         await page.Keyboard.PressAsync("Enter");
     }
 
+    // Els controls viuen al calaix de la dreta: si no està fixat, s'obre amb «Menú» abans de fer clic.
+    private static async Task Control(IPage page, string selector)
+    {
+        if (await page.Locator("#btn-menu").IsVisibleAsync()) // sense fixar
+        {
+            // Si s'està tancant (animació de lliscament), espera que acabi abans de tornar-lo a obrir.
+            await Assertions.Expect(page.Locator("#terminal-drawer:popover-open")).ToHaveCountAsync(0);
+            await page.ClickAsync("#btn-menu");
+            await Assertions.Expect(page.Locator("#terminal-drawer .Drawer-sheet")).ToBeInViewportAsync(new() { Ratio = 1 });
+        }
+        await page.ClickAsync(selector);
+    }
+
     private static async Task NewSession(IPage page)
     {
         await page.GotoAsync("/terminal");
-        await page.ClickAsync("#btn-new");
+        await Control(page, "#btn-new");
         await Assertions.Expect(page.Locator("#status")).ToHaveTextAsync("Connectat", new() { Timeout = 30000 });
         await WaitForTerminal(page, "bash*");
     }
@@ -82,9 +95,9 @@ public sealed class E2ETests(Fixture fx)
         var text = await WaitForTerminalMatch(page, new Regex(@"cols-(\d+)"));
         Assert.True(int.Parse(text, System.Globalization.CultureInfo.InvariantCulture) < 100, "El resize no ha arribat al PTY");
 
-        await page.ClickAsync("#btn-disconnect");
+        await Control(page, "#btn-disconnect");
         await Assertions.Expect(page.Locator("#status")).ToHaveTextAsync("Desconnectat");
-        await page.ClickAsync("#btn-connect");
+        await Control(page, "#btn-connect");
         await Assertions.Expect(page.Locator("#status")).ToHaveTextAsync("Connectat", new() { Timeout = 30000 });
         await WaitForTerminal(page, "bash*");
         await Type(page, "printf 'got-%s\\n' \"$MARK\"");
@@ -174,7 +187,7 @@ public sealed class E2ETests(Fixture fx)
         // El panell de fitxers és amagat per defecte i s'obre amb el botó; el selector no pot sobresortir del panell.
         await Assertions.Expect(page.Locator("#files-panel")).ToBeHiddenAsync();
         await Assertions.Expect(page.Locator("#btn-files")).ToHaveAttributeAsync("aria-expanded", "false");
-        await page.ClickAsync("#btn-files");
+        await Control(page, "#btn-files");
         await Assertions.Expect(page.Locator("#files-panel")).ToBeVisibleAsync();
         await Assertions.Expect(page.Locator("#btn-files")).ToHaveAttributeAsync("aria-expanded", "true");
         var panel = (await page.Locator("#files-panel").BoundingBoxAsync())!;
@@ -234,7 +247,9 @@ public sealed class E2ETests(Fixture fx)
         Assert.True(contentBox.Y + contentBox.Height <= bar.Y + 1, "El cos queda darrere de la barra inferior");
 
         // Teclat: sense trampes. Amb «Tab mou el focus» es pot sortir del terminal fins al crèdit.
-        await page.ClickAsync("#btn-tabfocus");
+        await Control(page, "#btn-tabfocus");
+        await page.Keyboard.PressAsync("Escape"); // tanca el calaix
+        await Assertions.Expect(page.Locator("#btn-menu")).ToHaveAttributeAsync("aria-expanded", "false");
         await page.Locator("#terminal textarea").FocusAsync(); // pitjor cas: el focus és dins xterm
         // Teclat: es pot arribar al crèdit amb Tab i mostra el tooltip amb el focus.
         for (var i = 0; i < 60; i++)
@@ -302,6 +317,88 @@ public sealed class E2ETests(Fixture fx)
     }
 
     [Fact]
+    public async Task Drawer_opens_closes_and_can_be_pinned_and_the_wheel_scrolls_text_or_history()
+    {
+        var (ctx, page) = await LoginAsync("alice-web", fx.AlicePassword);
+        await NewSession(page);
+        var menu = page.Locator("#btn-menu");
+        var drawer = page.Locator("#terminal-drawer");
+
+        // Calaix sense fixar: s'obre a la dreta, és un diàleg modal i Esc el tanca tornant el focus a «Menú».
+        await menu.ClickAsync();
+        await Assertions.Expect(menu).ToHaveAttributeAsync("aria-expanded", "true");
+        await Assertions.Expect(drawer).ToHaveAttributeAsync("role", "dialog");
+        await Assertions.Expect(drawer).ToHaveAttributeAsync("aria-modal", "true");
+        await Assertions.Expect(page.Locator("#terminal-drawer .Drawer-sheet")).ToBeInViewportAsync(new() { Ratio = 1 });
+        var sheet = (await page.Locator("#terminal-drawer .Drawer-sheet").BoundingBoxAsync())!;
+        Assert.True(sheet.X + sheet.Width >= 1279, "El calaix ha d'aparèixer a la dreta");
+        await page.ScreenshotAsync(new() { Path = Path.Combine(Fixture.ResultsDir, "terminal-drawer.png") });
+        await page.Keyboard.PressAsync("Escape");
+        await Assertions.Expect(menu).ToHaveAttributeAsync("aria-expanded", "false");
+        await Assertions.Expect(menu).ToBeFocusedAsync();
+        Assert.False(await page.Locator(".terminal-main").EvaluateAsync<bool>("e => e.inert"), "El terminal ha de deixar de ser inert");
+
+        // Clic fora (zona enfosquida) també el tanca.
+        await menu.ClickAsync();
+        await Assertions.Expect(page.Locator("#terminal-drawer .Drawer-sheet")).ToBeInViewportAsync(new() { Ratio = 1 });
+        await page.Mouse.ClickAsync(100, 400);
+        await Assertions.Expect(menu).ToHaveAttributeAsync("aria-expanded", "false");
+
+        // Fixat: columna al costat del terminal, sense diàleg, «Menú» amagat; persisteix en recarregar.
+        await Control(page, "#btn-pin");
+        await Assertions.Expect(page.Locator("#btn-pin")).ToHaveAttributeAsync("aria-pressed", "true");
+        await Assertions.Expect(menu).ToBeHiddenAsync();
+        Assert.Null(await drawer.GetAttributeAsync("role"));
+        Assert.Null(await drawer.GetAttributeAsync("popover"));
+        var term = (await page.Locator("#terminal").BoundingBoxAsync())!;
+        var side = (await drawer.BoundingBoxAsync())!;
+        Assert.True(side.X >= term.X + term.Width, "El calaix fixat ha de quedar a la dreta del terminal");
+        await page.ScreenshotAsync(new() { Path = Path.Combine(Fixture.ResultsDir, "terminal-pinned.png") });
+        await page.ReloadAsync();
+        await Assertions.Expect(page.Locator("#btn-pin")).ToHaveAttributeAsync("aria-pressed", "true");
+        await Assertions.Expect(page.Locator("#btn-connect")).ToBeVisibleAsync();
+        await page.ClickAsync("#btn-connect");
+        await Assertions.Expect(page.Locator("#status")).ToHaveTextAsync("Connectat", new() { Timeout = 30000 });
+        await WaitForTerminal(page, "bash*");
+
+        // Scrollback: la sortida llarga deixa línies per sobre de la pantalla i la roda hi puja. En ràfages
+        // més curtes que una pantalla, perquè tmux només emet l'última pantalla d'una ràfaga més llarga.
+        await Type(page, "clear; for i in $(seq 1 200); do echo line-$i; [ $((i % 10)) = 0 ] && sleep 0.05; done");
+        await WaitForTerminal(page, "line-200");
+        // Barra vertical visible i amb un cursor més petit que la pista (hi ha contingut per sobre).
+        var bar = page.Locator("#terminal .xterm-scrollable-element > .scrollbar.vertical");
+        Assert.Equal("1", await bar.EvaluateAsync<string>("e => getComputedStyle(e).opacity"));
+        var ratio = await bar.EvaluateAsync<double>("e => e.querySelector('.slider').getBoundingClientRect().height / e.getBoundingClientRect().height");
+        Assert.True(ratio < 0.5, $"El cursor de la barra no indica scrollback (proporció {ratio})");
+        var box = (await page.Locator("#terminal").BoundingBoxAsync())!;
+        await page.Mouse.MoveAsync(box.X + box.Width / 2, box.Y + box.Height / 2);
+        for (var i = 0; i < 60 && !(await TerminalText(page)).Contains("line-100", StringComparison.Ordinal); i++)
+            await page.Mouse.WheelAsync(0, -100);
+        await WaitForTerminal(page, "line-100");
+        for (var i = 0; i < 60 && !(await TerminalText(page)).Contains("line-200", StringComparison.Ordinal); i++)
+            await page.Mouse.WheelAsync(0, 400);
+        await WaitForTerminal(page, "line-200");
+
+        // Flag activat: la roda recorre l'historial d'ordres (fletxa amunt) en lloc del text.
+        await Type(page, "echo hist-mark");
+        await WaitForTerminal(page, "hist-mark");
+        await page.ClickAsync("#btn-wheel");
+        await Assertions.Expect(page.Locator("#btn-wheel")).ToHaveAttributeAsync("aria-pressed", "true");
+        await page.Mouse.MoveAsync(box.X + box.Width / 2, box.Y + box.Height / 2);
+        await page.Mouse.WheelAsync(0, -100);
+        await page.Locator("#terminal textarea").FocusAsync(); // el focus era al botó: Enter el tornaria a commutar
+        await page.Keyboard.PressAsync("Enter");
+        for (var i = 0; i < 50 && Regex.Count(await TerminalText(page), "hist-mark") < 4; i++) await Task.Delay(200);
+        Assert.True(Regex.Count(await TerminalText(page), "hist-mark") >= 4, "La roda no ha recuperat l'ordre anterior");
+
+        // Desfixar torna a mostrar «Menú».
+        await page.ClickAsync("#btn-wheel");
+        await page.ClickAsync("#btn-pin");
+        await Assertions.Expect(menu).ToBeVisibleAsync();
+        await ctx.CloseAsync();
+    }
+
+    [Fact]
     public async Task Right_click_copies_a_selection_and_pastes_when_nothing_is_selected()
     {
         var ctx = await fx.NewContextAsync();
@@ -330,10 +427,10 @@ public sealed class E2ETests(Fixture fx)
         await Assertions.Expect(page.Locator("#status")).ToHaveTextAsync("Enganxat");
         for (var i = 0; i < 50; i++)
         {
-            if (System.Text.RegularExpressions.Regex.Matches(await TerminalText(page), "copy-rightclick").Count >= 2) break;
+            if (Regex.Count(await TerminalText(page), "copy-rightclick") >= 2) break;
             await Task.Delay(200);
         }
-        Assert.True(System.Text.RegularExpressions.Regex.Matches(await TerminalText(page), "copy-rightclick").Count >= 2,
+        Assert.True(Regex.Count(await TerminalText(page), "copy-rightclick") >= 2,
             "El text enganxat no ha arribat a la shell");
         await ctx.CloseAsync();
     }
