@@ -451,6 +451,50 @@ public sealed class E2ETests(Fixture fx)
     }
 
     [Fact]
+    public async Task Copy_the_visible_text_or_the_whole_history_since_the_last_clear()
+    {
+        var ctx = await fx.NewContextAsync();
+        await ctx.GrantPermissionsAsync(["clipboard-read", "clipboard-write"], new() { Origin = Fixture.BaseUrl });
+        var page = await ctx.NewPageAsync();
+        await fx.LoginAsync(page, "alice-web", fx.AlicePassword);
+        await Waits.UrlAsync(page, u => !u.Contains("/login", StringComparison.Ordinal));
+        await NewSession(page);
+        Assert.Equal(0, await page.Locator("#btn-paste").CountAsync()); // ja no hi ha botó d'enganxar
+
+        // Ràfagues més curtes que una pantalla perquè totes les línies arribin al scrollback.
+        await Type(page, "clear; for i in $(seq 1 120); do echo cp-$i; [ $((i % 10)) = 0 ] && sleep 0.05; done");
+        await WaitForTerminal(page, "cp-120");
+        static async Task<string> Clipboard(IPage p) => await p.EvaluateAsync<string>("() => navigator.clipboard.readText()");
+
+        await Control(page, "#btn-copy-visible");
+        await Assertions.Expect(page.Locator("#status")).ToHaveTextAsync(new Regex(@"^Copiat: \d+ línies$"));
+        var visible = await Clipboard(page);
+        Assert.Contains("cp-120", visible, StringComparison.Ordinal);
+        Assert.DoesNotContain("cp-1\n", visible, StringComparison.Ordinal);
+        Assert.DoesNotContain("bash*", visible, StringComparison.Ordinal); // sense la línia d'estat de tmux
+
+        await Control(page, "#btn-copy-all");
+        await Assertions.Expect(page.Locator("#status")).ToHaveTextAsync(new Regex(@"^Copiat: \d+ línies$"));
+        var all = await Clipboard(page);
+        Assert.Contains("cp-1\n", all, StringComparison.Ordinal);
+        Assert.Contains("cp-120", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("bash*", all, StringComparison.Ordinal);
+        Assert.True(all.Split('\n').Length > visible.Split('\n').Length, "L'historial ha de tenir més línies que el que es veu");
+
+        // Després de «clear», l'historial comença de nou.
+        await Type(page, "clear");
+        for (var i = 0; i < 25 && (await TerminalText(page)).Contains("cp-", StringComparison.Ordinal); i++) await Task.Delay(200);
+        await Type(page, "echo after-clear");
+        await WaitForTerminal(page, "after-clear");
+        await Control(page, "#btn-copy-all");
+        await Assertions.Expect(page.Locator("#status")).ToHaveTextAsync(new Regex(@"^Copiat: \d+ línies?$"));
+        var afterClear = await Clipboard(page);
+        Assert.Contains("after-clear", afterClear, StringComparison.Ordinal);
+        Assert.DoesNotContain("cp-", afterClear, StringComparison.Ordinal);
+        await ctx.CloseAsync();
+    }
+
+    [Fact]
     public async Task Right_click_copies_a_selection_and_pastes_when_nothing_is_selected()
     {
         var ctx = await fx.NewContextAsync();

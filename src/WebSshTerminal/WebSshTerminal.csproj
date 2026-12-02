@@ -4,6 +4,8 @@
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
     <InvariantGlobalization>true</InvariantGlobalization>
     <UserSecretsId>web-ssh-terminal-dev</UserSecretsId>
+    <!-- Versió de la release: la injecta el Dockerfile (/p:Version) a partir del tag; sense tag, «0.0.0-dev». -->
+    <Version Condition="'$(Version)' == ''">0.0.0-dev</Version>
   </PropertyGroup>
 
   <ItemGroup>

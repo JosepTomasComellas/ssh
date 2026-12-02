@@ -56,7 +56,7 @@
     <span class="foot-extra">@Brand.OrgName · @Brand.OrgDept ·</span>
     <a href="@Options.SourceUrl" rel="noopener">Codi font</a> ·
     <a href="@(Options.SourceUrl + "/blob/main/LICENSE")" rel="noopener">Llicència AGPL-3.0</a> ·
-    <span title="Revisió executada">@Revision</span>
+    <span class="app-version" title="Revisió @Revision">v@(WebSshTerminal.Infrastructure.BuildInfo.Version)</span>
 </footer>
 
 <TuteAppsCredit />
@@ -69,6 +69,7 @@
 
 @code {
     [Inject] private NavigationManager Nav { get; set; } = default!;
+    // Versió de la release al peu; el commit executat queda al tooltip.
     private string Revision => WebSshTerminal.Infrastructure.BuildInfo.Revision[..12];
     // El terminal ocupa tot l'ample disponible; la resta de pàgines, una columna centrada.
     private bool IsTerminal => new Uri(Nav.Uri).AbsolutePath.StartsWith("/terminal", StringComparison.Ordinal);
