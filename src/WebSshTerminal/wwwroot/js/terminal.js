@@ -12,7 +12,7 @@
   const select = $('session-select');
   const btn = {
     newSession: $('btn-new'), connect: $('btn-connect'), disconnect: $('btn-disconnect'),
-    close: $('btn-close'), copy: $('btn-copy'), paste: $('btn-paste'),
+    close: $('btn-close'), copyVisible: $('btn-copy-visible'), copyAll: $('btn-copy-all'),
   };
 
   const term = new window.Terminal({
@@ -317,8 +317,36 @@
     try { term.paste(await navigator.clipboard.readText()); announce('Enganxat'); }
     catch (_) { showError('El navegador no ha permès llegir el porta-retalls. Prova Ctrl+Maj+V.'); }
   }
-  btn.copy.addEventListener('click', () => copySelection(false));
-  btn.paste.addEventListener('click', pasteFromClipboard);
+  // Copia el text del terminal: el que es veu (finestra actual) o tot l'historial (scrollback des de la darrera
+  // neteja + pantalla). Les línies partides per l'ample del terminal es tornen a unir; s'exclou la línia
+  // d'estat de tmux (darrera fila de la pantalla) i els espais i línies buides del final.
+  function terminalText(all) {
+    const b = term.buffer.active;
+    const statusRow = b.baseY + term.rows - 1; // línia d'estat de tmux
+    const from = all ? 0 : b.viewportY;
+    const to = Math.min(all ? statusRow : b.viewportY + term.rows, statusRow); // exclusiu
+    const lines = [];
+    for (let y = from; y < to; y++) {
+      const line = b.getLine(y);
+      if (!line) continue;
+      const text = line.translateToString(false); // sense retallar: una línia partida pot acabar en espai
+      if (line.isWrapped && lines.length > 0 && y > from) lines[lines.length - 1] += text;
+      else lines.push(text);
+    }
+    while (lines.length > 0 && lines[lines.length - 1].trim() === '') lines.pop();
+    return lines.map((l) => l.replace(/\s+$/, '')).join('\n');
+  }
+  async function copyTerminal(all) {
+    const text = terminalText(all);
+    if (!text) { announce('No hi ha text per copiar'); return; }
+    try {
+      await navigator.clipboard.writeText(text);
+      const n = text.split('\n').length;
+      announce('Copiat: ' + n + (n === 1 ? ' línia' : ' línies'));
+    } catch (_) { showError('El navegador no ha permès copiar al porta-retalls.'); }
+  }
+  btn.copyVisible.addEventListener('click', () => copyTerminal(false));
+  btn.copyAll.addEventListener('click', () => copyTerminal(true));
 
   // Clic dret com a Windows Terminal/PuTTY: amb selecció la copia; sense selecció, enganxa.
   // Maj+clic dret obre el menú natiu del navegador.

@@ -43,6 +43,8 @@ jobs:
               for key in ('sdk_image', 'runtime_image'):
                   print(f'{key}={m[key]}', file=out)
               print('revision=' + subprocess.check_output(['git', 'rev-parse', 'HEAD'], text=True).strip(), file=out)
+              # Versió que es mostra al peu de l'aplicació: el tag (ja validat) sense la «v».
+              print('version=' + os.environ['GITHUB_REF_NAME'].removeprefix('v'), file=out)
           PY
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Login with ephemeral GitHub token
@@ -63,6 +65,7 @@ jobs:
             SDK_IMAGE=${{ steps.inputs.outputs.sdk_image }}
             RUNTIME_IMAGE=${{ steps.inputs.outputs.runtime_image }}
             REVISION=${{ steps.inputs.outputs.revision }}
+            VERSION=${{ steps.inputs.outputs.version }}
       - name: Publish draft release with exact source and deployment coordinates
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

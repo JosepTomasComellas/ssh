@@ -37,7 +37,7 @@ Navegador ──HTTPS/WSS──▶ Nginx o Traefik ──▶ App (ASP.NET Core 1
 | Terminal interactiu (xterm.js), resize, reconnexió a tmux, límits de sessions i d'inactivitat | Fet |
 | Gestió d'identitats SSH i assignació (admin) | Fet |
 | SFTP: llistar, pujar (amb confirmació de sobreescriptura), baixar; camins validats, enllaços simbòlics rebutjats | Fet |
-| Porta-retalls (només amb acció explícita): botons, Ctrl+Maj+C i **clic dret** com a Windows Terminal (copia si hi ha selecció, enganxa si no; Maj+clic dret = menú del navegador) | Fet |
+| Porta-retalls (només amb acció explícita): copiar el text del terminal (el que es veu o tot l'historial des de la darrera neteja), Ctrl+Maj+C/V i **clic dret** com a Windows Terminal (copia si hi ha selecció, enganxa si no; Maj+clic dret = menú del navegador) | Fet |
 | Pantalla Admin → Logs amb filtres i diagnosi d'errors de connexió al terminal | Fet |
 | Auditoria de metadades (actor, hora, sessió, operació, resultat, bytes) | Fet |
 | Mètriques Prometheus agregades + dashboard Grafana | Fet (dashboard sense validar amb dades reals) |
@@ -116,6 +116,7 @@ descriuen el contracte previ a la implementació.
 
 ## Llicència i marca
 
-[GNU AGPL-3.0](LICENSE) íntegra. Cada versió desplegada mostra l'enllaç al codi font i a la llicència (peu de pàgina).
+[GNU AGPL-3.0](LICENSE) íntegra. Cada versió desplegada mostra l'enllaç al codi font i a la llicència (peu de pàgina), i la versió de la release
+(el tag, p. ex. `v1.0.10`; `v0.0.0-dev` en compilacions locals) amb el commit executat al tooltip.
 Crèdit fix: logo original de [TuteApps](assets/branding/TuteApps_Logo.png) a baix a la dreta, amb tooltip
 **Fet per TuteApps**; la personalització de la instància no l'amaga.

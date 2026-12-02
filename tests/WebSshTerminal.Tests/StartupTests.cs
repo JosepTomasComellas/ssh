@@ -73,4 +73,17 @@ public class StartupTests
     [InlineData(null, BuildInfo.UnknownRevision)]
     public void Revision_is_extracted_from_informational_version(string? input, string expected)
         => Assert.Equal(expected, BuildInfo.Resolve(input));
+
+    [Theory]
+    [InlineData("1.0.10+0123456789abcdef0123456789abcdef01234567", "1.0.10")]
+    [InlineData("1.1.0-rc.1+0123456789abcdef0123456789abcdef01234567", "1.1.0-rc.1")]
+    [InlineData("0.0.0-dev", "0.0.0-dev")]
+    [InlineData("no-version", BuildInfo.UnknownVersion)]
+    [InlineData(null, BuildInfo.UnknownVersion)]
+    public void Version_is_extracted_from_informational_version(string? input, string expected)
+        => Assert.Equal(expected, BuildInfo.ResolveVersion(input));
+
+    [Fact]
+    public void Local_builds_report_the_dev_version()
+        => Assert.Equal(BuildInfo.UnknownVersion, BuildInfo.Version);
 }

@@ -66,10 +66,11 @@
                     <button type="button" id="btn-close" title="Tanca la sessió tmux al servidor remot" data-closes>Tanca la sessió</button>
                 </div>
 
-                <h3 class="drawer-group">Porta-retalls</h3>
-                <div class="drawer-actions">
-                    <button type="button" id="btn-copy" title="Copia la selecció (també: clic dret amb selecció, o Ctrl+Maj+C)" data-closes>Copia</button>
-                    <button type="button" id="btn-paste" title="Enganxa (també: clic dret sense selecció, o Ctrl+Maj+V). Maj+clic dret: menú del navegador" data-closes>Enganxa</button>
+                <h3 class="drawer-group" id="copy-group">Copia el text del terminal</h3>
+                <div class="drawer-actions" role="group" aria-labelledby="copy-group">
+                    <button type="button" id="btn-copy-visible" data-closes>El que es veu</button>
+                    <button type="button" id="btn-copy-all" data-closes>Tot l'historial</button>
+                    <p class="hint">L'historial és el text des de la darrera neteja (<code>clear</code>). Selecció: clic dret o Ctrl+Maj+C. Enganxar: clic dret sense selecció o Ctrl+Maj+V.</p>
                 </div>
 
                 <h3 class="drawer-group">Opcions</h3>
